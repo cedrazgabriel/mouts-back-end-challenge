@@ -1,3 +1,4 @@
+using Ambev.DeveloperEvaluation.Common.Caching;
 using Ambev.DeveloperEvaluation.Domain.Entities;
 using Ambev.DeveloperEvaluation.Domain.Repositories;
 using Ambev.DeveloperEvaluation.Domain.Services;
@@ -13,17 +14,20 @@ public class CreateSaleHandler : IRequestHandler<CreateSaleCommand, SaleResult>
     private readonly ISaleRepository _saleRepository;
     private readonly IProductRepository _productRepository;
     private readonly IUserRepository _userRepository;
+    private readonly ICacheService _cacheService;
     private readonly IMapper _mapper;
 
     public CreateSaleHandler(
         ISaleRepository saleRepository,
         IProductRepository productRepository,
         IUserRepository userRepository,
+        ICacheService cacheService,
         IMapper mapper)
     {
         _saleRepository = saleRepository;
         _productRepository = productRepository;
         _userRepository = userRepository;
+        _cacheService = cacheService;
         _mapper = mapper;
     }
 
@@ -62,6 +66,7 @@ public class CreateSaleHandler : IRequestHandler<CreateSaleCommand, SaleResult>
             items);
 
         var createdSale = await _saleRepository.CreateAsync(sale, cancellationToken);
+        await _cacheService.RemoveAsync(CacheKeys.SalesList, cancellationToken);
         Trace.TraceInformation("SaleCreated: {0} - {1}", createdSale.Id, createdSale.SaleNumber);
 
         return _mapper.Map<SaleResult>(createdSale);

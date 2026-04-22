@@ -1,5 +1,6 @@
 using Ambev.DeveloperEvaluation.Application.Sales;
 using Ambev.DeveloperEvaluation.Application.Sales.CreateSale;
+using Ambev.DeveloperEvaluation.Common.Caching;
 using Ambev.DeveloperEvaluation.Domain.Entities;
 using Ambev.DeveloperEvaluation.Domain.Enums;
 using Ambev.DeveloperEvaluation.Domain.Repositories;
@@ -16,6 +17,7 @@ public class CreateSaleHandlerTests
     private readonly ISaleRepository _saleRepository;
     private readonly IProductRepository _productRepository;
     private readonly IUserRepository _userRepository;
+    private readonly ICacheService _cacheService;
     private readonly IMapper _mapper;
     private readonly CreateSaleHandler _handler;
 
@@ -24,8 +26,10 @@ public class CreateSaleHandlerTests
         _saleRepository = Substitute.For<ISaleRepository>();
         _productRepository = Substitute.For<IProductRepository>();
         _userRepository = Substitute.For<IUserRepository>();
+        _cacheService = Substitute.For<ICacheService>();
         _mapper = Substitute.For<IMapper>();
-        _handler = new CreateSaleHandler(_saleRepository, _productRepository, _userRepository, _mapper);
+        _cacheService.RemoveAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+        _handler = new CreateSaleHandler(_saleRepository, _productRepository, _userRepository, _cacheService, _mapper);
     }
 
     [Fact(DisplayName = "Given valid sale data When creating sale Then persists sale with calculated totals")]
@@ -63,6 +67,7 @@ public class CreateSaleHandlerTests
                 sale.Items.Single().DiscountPercentage == 0.20m &&
                 sale.Items.Single().DiscountAmount == 200),
             Arg.Any<CancellationToken>());
+        await _cacheService.Received(1).RemoveAsync(CacheKeys.SalesList, Arg.Any<CancellationToken>());
     }
 
     [Fact(DisplayName = "Given invalid sale data When creating sale Then throws validation exception")]

@@ -1,5 +1,6 @@
 using Ambev.DeveloperEvaluation.Application.Sales;
 using Ambev.DeveloperEvaluation.Application.Sales.CancelSaleItem;
+using Ambev.DeveloperEvaluation.Common.Caching;
 using Ambev.DeveloperEvaluation.Domain.Entities;
 using Ambev.DeveloperEvaluation.Domain.Enums;
 using Ambev.DeveloperEvaluation.Domain.Repositories;
@@ -16,6 +17,7 @@ public class CancelSaleItemHandlerTests
 {
     private readonly ISaleRepository _saleRepository;
     private readonly IUserRepository _userRepository;
+    private readonly ICacheService _cacheService;
     private readonly IMapper _mapper;
     private readonly CancelSaleItemHandler _handler;
 
@@ -23,8 +25,10 @@ public class CancelSaleItemHandlerTests
     {
         _saleRepository = Substitute.For<ISaleRepository>();
         _userRepository = Substitute.For<IUserRepository>();
+        _cacheService = Substitute.For<ICacheService>();
         _mapper = Substitute.For<IMapper>();
-        _handler = new CancelSaleItemHandler(_saleRepository, _userRepository, _mapper);
+        _cacheService.RemoveAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+        _handler = new CancelSaleItemHandler(_saleRepository, _userRepository, _cacheService, _mapper);
     }
 
     [Fact(DisplayName = "Given existing sale item When cancelling item Then updates sale")]
@@ -53,6 +57,8 @@ public class CancelSaleItemHandlerTests
         await _saleRepository.Received(1).UpdateAsync(
             Arg.Is<Sale>(updatedSale => updatedSale.Items.Single().IsCancelled),
             Arg.Any<CancellationToken>());
+        await _cacheService.Received(1).RemoveAsync(CacheKeys.SalesList, Arg.Any<CancellationToken>());
+        await _cacheService.Received(1).RemoveAsync(CacheKeys.SaleById(sale.Id), Arg.Any<CancellationToken>());
     }
 
     [Fact(DisplayName = "Given empty identifiers When cancelling item Then throws validation exception")]

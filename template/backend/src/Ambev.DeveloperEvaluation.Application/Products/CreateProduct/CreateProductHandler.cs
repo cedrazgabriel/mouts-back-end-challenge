@@ -1,3 +1,4 @@
+using Ambev.DeveloperEvaluation.Common.Caching;
 using Ambev.DeveloperEvaluation.Domain.Entities;
 using Ambev.DeveloperEvaluation.Domain.Repositories;
 using Ambev.DeveloperEvaluation.Domain.Services;
@@ -11,12 +12,18 @@ public class CreateProductHandler : IRequestHandler<CreateProductCommand, Produc
 {
     private readonly IProductRepository _productRepository;
     private readonly IUserRepository _userRepository;
+    private readonly ICacheService _cacheService;
     private readonly IMapper _mapper;
 
-    public CreateProductHandler(IProductRepository productRepository, IUserRepository userRepository, IMapper mapper)
+    public CreateProductHandler(
+        IProductRepository productRepository,
+        IUserRepository userRepository,
+        ICacheService cacheService,
+        IMapper mapper)
     {
         _productRepository = productRepository;
         _userRepository = userRepository;
+        _cacheService = cacheService;
         _mapper = mapper;
     }
 
@@ -33,6 +40,7 @@ public class CreateProductHandler : IRequestHandler<CreateProductCommand, Produc
 
         var product = new Product(command.Description, command.Price);
         var createdProduct = await _productRepository.CreateAsync(product, cancellationToken);
+        await _cacheService.RemoveAsync(CacheKeys.ProductsList, cancellationToken);
 
         return _mapper.Map<ProductResult>(createdProduct);
     }

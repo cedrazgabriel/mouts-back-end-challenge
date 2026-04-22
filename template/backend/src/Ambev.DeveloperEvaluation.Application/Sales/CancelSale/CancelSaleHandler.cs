@@ -1,3 +1,4 @@
+using Ambev.DeveloperEvaluation.Common.Caching;
 using Ambev.DeveloperEvaluation.Domain.Repositories;
 using Ambev.DeveloperEvaluation.Domain.Services;
 using AutoMapper;
@@ -11,12 +12,18 @@ public class CancelSaleHandler : IRequestHandler<CancelSaleCommand, SaleResult>
 {
     private readonly ISaleRepository _saleRepository;
     private readonly IUserRepository _userRepository;
+    private readonly ICacheService _cacheService;
     private readonly IMapper _mapper;
 
-    public CancelSaleHandler(ISaleRepository saleRepository, IUserRepository userRepository, IMapper mapper)
+    public CancelSaleHandler(
+        ISaleRepository saleRepository,
+        IUserRepository userRepository,
+        ICacheService cacheService,
+        IMapper mapper)
     {
         _saleRepository = saleRepository;
         _userRepository = userRepository;
+        _cacheService = cacheService;
         _mapper = mapper;
     }
 
@@ -37,6 +44,8 @@ public class CancelSaleHandler : IRequestHandler<CancelSaleCommand, SaleResult>
 
         sale.Cancel();
         var updatedSale = await _saleRepository.UpdateAsync(sale, cancellationToken);
+        await _cacheService.RemoveAsync(CacheKeys.SalesList, cancellationToken);
+        await _cacheService.RemoveAsync(CacheKeys.SaleById(command.Id), cancellationToken);
         Trace.TraceInformation("SaleCancelled: {0} - {1}", updatedSale.Id, updatedSale.SaleNumber);
 
         return _mapper.Map<SaleResult>(updatedSale);

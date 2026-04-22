@@ -1,5 +1,6 @@
 using Ambev.DeveloperEvaluation.Application.Products;
 using Ambev.DeveloperEvaluation.Application.Products.CreateProduct;
+using Ambev.DeveloperEvaluation.Common.Caching;
 using Ambev.DeveloperEvaluation.Domain.Entities;
 using Ambev.DeveloperEvaluation.Domain.Enums;
 using Ambev.DeveloperEvaluation.Domain.Repositories;
@@ -15,6 +16,7 @@ public class CreateProductHandlerTests
 {
     private readonly IProductRepository _productRepository;
     private readonly IUserRepository _userRepository;
+    private readonly ICacheService _cacheService;
     private readonly IMapper _mapper;
     private readonly CreateProductHandler _handler;
 
@@ -22,8 +24,10 @@ public class CreateProductHandlerTests
     {
         _productRepository = Substitute.For<IProductRepository>();
         _userRepository = Substitute.For<IUserRepository>();
+        _cacheService = Substitute.For<ICacheService>();
         _mapper = Substitute.For<IMapper>();
-        _handler = new CreateProductHandler(_productRepository, _userRepository, _mapper);
+        _cacheService.RemoveAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+        _handler = new CreateProductHandler(_productRepository, _userRepository, _cacheService, _mapper);
     }
 
     [Fact(DisplayName = "Given manager user When creating product Then persists product")]
@@ -52,6 +56,7 @@ public class CreateProductHandlerTests
         await _productRepository.Received(1).CreateAsync(
             Arg.Is<Product>(product => product.Description == command.Description && product.Price == command.Price),
             Arg.Any<CancellationToken>());
+        await _cacheService.Received(1).RemoveAsync(CacheKeys.ProductsList, Arg.Any<CancellationToken>());
     }
 
     [Fact(DisplayName = "Given customer user When creating product Then throws unauthorized access")]

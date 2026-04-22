@@ -38,6 +38,12 @@ public class Program
 
             builder.Services.AddJwtAuthentication(builder.Configuration);
 
+            builder.Services.AddStackExchangeRedisCache(options =>
+            {
+                options.Configuration = builder.Configuration.GetConnectionString("Redis");
+                options.InstanceName = "DeveloperEvaluation:";
+            });
+
             builder.RegisterDependencies();
 
             builder.Services.AddAutoMapper(typeof(Program).Assembly, typeof(ApplicationLayer).Assembly);

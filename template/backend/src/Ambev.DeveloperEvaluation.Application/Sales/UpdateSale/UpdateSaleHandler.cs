@@ -1,3 +1,4 @@
+using Ambev.DeveloperEvaluation.Common.Caching;
 using Ambev.DeveloperEvaluation.Domain.Entities;
 using Ambev.DeveloperEvaluation.Domain.Repositories;
 using Ambev.DeveloperEvaluation.Domain.Services;
@@ -13,17 +14,20 @@ public class UpdateSaleHandler : IRequestHandler<UpdateSaleCommand, SaleResult>
     private readonly ISaleRepository _saleRepository;
     private readonly IProductRepository _productRepository;
     private readonly IUserRepository _userRepository;
+    private readonly ICacheService _cacheService;
     private readonly IMapper _mapper;
 
     public UpdateSaleHandler(
         ISaleRepository saleRepository,
         IProductRepository productRepository,
         IUserRepository userRepository,
+        ICacheService cacheService,
         IMapper mapper)
     {
         _saleRepository = saleRepository;
         _productRepository = productRepository;
         _userRepository = userRepository;
+        _cacheService = cacheService;
         _mapper = mapper;
     }
 
@@ -66,6 +70,8 @@ public class UpdateSaleHandler : IRequestHandler<UpdateSaleCommand, SaleResult>
             items);
 
         var updatedSale = await _saleRepository.UpdateAsync(sale, cancellationToken);
+        await _cacheService.RemoveAsync(CacheKeys.SalesList, cancellationToken);
+        await _cacheService.RemoveAsync(CacheKeys.SaleById(command.Id), cancellationToken);
         Trace.TraceInformation("SaleModified: {0} - {1}", updatedSale.Id, updatedSale.SaleNumber);
 
         return _mapper.Map<SaleResult>(updatedSale);

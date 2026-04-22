@@ -1,3 +1,4 @@
+using Ambev.DeveloperEvaluation.Common.Caching;
 using Ambev.DeveloperEvaluation.Domain.Repositories;
 using Ambev.DeveloperEvaluation.Domain.Services;
 using AutoMapper;
@@ -10,12 +11,18 @@ public class UpdateProductHandler : IRequestHandler<UpdateProductCommand, Produc
 {
     private readonly IProductRepository _productRepository;
     private readonly IUserRepository _userRepository;
+    private readonly ICacheService _cacheService;
     private readonly IMapper _mapper;
 
-    public UpdateProductHandler(IProductRepository productRepository, IUserRepository userRepository, IMapper mapper)
+    public UpdateProductHandler(
+        IProductRepository productRepository,
+        IUserRepository userRepository,
+        ICacheService cacheService,
+        IMapper mapper)
     {
         _productRepository = productRepository;
         _userRepository = userRepository;
+        _cacheService = cacheService;
         _mapper = mapper;
     }
 
@@ -36,6 +43,8 @@ public class UpdateProductHandler : IRequestHandler<UpdateProductCommand, Produc
 
         product.Update(command.Description, command.Price);
         var updatedProduct = await _productRepository.UpdateAsync(product, cancellationToken);
+        await _cacheService.RemoveAsync(CacheKeys.ProductsList, cancellationToken);
+        await _cacheService.RemoveAsync(CacheKeys.ProductById(command.Id), cancellationToken);
 
         return _mapper.Map<ProductResult>(updatedProduct);
     }

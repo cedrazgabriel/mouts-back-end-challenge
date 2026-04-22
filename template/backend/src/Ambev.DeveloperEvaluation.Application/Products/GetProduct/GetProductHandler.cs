@@ -1,3 +1,4 @@
+using Ambev.DeveloperEvaluation.Common.Caching;
 using Ambev.DeveloperEvaluation.Domain.Repositories;
 using AutoMapper;
 using FluentValidation;
@@ -8,11 +9,13 @@ namespace Ambev.DeveloperEvaluation.Application.Products.GetProduct;
 public class GetProductHandler : IRequestHandler<GetProductCommand, ProductResult>
 {
     private readonly IProductRepository _productRepository;
+    private readonly ICacheService _cacheService;
     private readonly IMapper _mapper;
 
-    public GetProductHandler(IProductRepository productRepository, IMapper mapper)
+    public GetProductHandler(IProductRepository productRepository, ICacheService cacheService, IMapper mapper)
     {
         _productRepository = productRepository;
+        _cacheService = cacheService;
         _mapper = mapper;
     }
 
@@ -24,10 +27,17 @@ public class GetProductHandler : IRequestHandler<GetProductCommand, ProductResul
         if (!validationResult.IsValid)
             throw new ValidationException(validationResult.Errors);
 
-        var product = await _productRepository.GetByIdAsync(command.Id, cancellationToken);
-        if (product is null)
-            throw new KeyNotFoundException($"Product with ID {command.Id} not found");
+        return await _cacheService.GetOrCreateAsync(
+            CacheKeys.ProductById(command.Id),
+            async token =>
+            {
+                var product = await _productRepository.GetByIdAsync(command.Id, token);
+                if (product is null)
+                    throw new KeyNotFoundException($"Product with ID {command.Id} not found");
 
-        return _mapper.Map<ProductResult>(product);
+                return _mapper.Map<ProductResult>(product);
+            },
+            TimeSpan.FromMinutes(10),
+            cancellationToken);
     }
 }
