@@ -1,4 +1,5 @@
 using Ambev.DeveloperEvaluation.Domain.Repositories;
+using Ambev.DeveloperEvaluation.Domain.Services;
 using AutoMapper;
 using FluentValidation;
 using MediatR;
@@ -9,11 +10,13 @@ namespace Ambev.DeveloperEvaluation.Application.Sales.CancelSaleItem;
 public class CancelSaleItemHandler : IRequestHandler<CancelSaleItemCommand, SaleResult>
 {
     private readonly ISaleRepository _saleRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IMapper _mapper;
 
-    public CancelSaleItemHandler(ISaleRepository saleRepository, IMapper mapper)
+    public CancelSaleItemHandler(ISaleRepository saleRepository, IUserRepository userRepository, IMapper mapper)
     {
         _saleRepository = saleRepository;
+        _userRepository = userRepository;
         _mapper = mapper;
     }
 
@@ -24,6 +27,9 @@ public class CancelSaleItemHandler : IRequestHandler<CancelSaleItemCommand, Sale
 
         if (!validationResult.IsValid)
             throw new ValidationException(validationResult.Errors);
+
+        var currentUser = await _userRepository.GetByIdAsync(command.CurrentUserId, cancellationToken);
+        UserAuthorizationService.EnsureCanManageSales(currentUser);
 
         var sale = await _saleRepository.GetByIdAsync(command.SaleId, cancellationToken);
         if (sale is null)

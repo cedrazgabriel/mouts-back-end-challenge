@@ -11,6 +11,7 @@ using Ambev.DeveloperEvaluation.WebApi.Features.Sales.GetSale;
 using Ambev.DeveloperEvaluation.WebApi.Features.Sales.UpdateSale;
 using AutoMapper;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Ambev.DeveloperEvaluation.WebApi.Features.Sales;
@@ -20,6 +21,7 @@ namespace Ambev.DeveloperEvaluation.WebApi.Features.Sales;
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class SalesController : BaseController
 {
     private readonly IMediator _mediator;
@@ -32,6 +34,7 @@ public class SalesController : BaseController
     }
 
     [HttpPost]
+    [Authorize(Roles = "Manager,Admin")]
     [ProducesResponseType(typeof(ApiResponseWithData<SaleResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateSale([FromBody] CreateSaleRequest request, CancellationToken cancellationToken)
@@ -43,6 +46,7 @@ public class SalesController : BaseController
             return BadRequest(validationResult.Errors);
 
         var command = _mapper.Map<CreateSaleCommand>(request);
+        command.CurrentUserId = GetCurrentUserGuid();
         var result = await _mediator.Send(command, cancellationToken);
 
         return Created(string.Empty, new ApiResponseWithData<SaleResponse>
@@ -97,6 +101,7 @@ public class SalesController : BaseController
     }
 
     [HttpPut("{id}")]
+    [Authorize(Roles = "Manager,Admin")]
     [ProducesResponseType(typeof(ApiResponseWithData<SaleResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
@@ -112,6 +117,7 @@ public class SalesController : BaseController
         {
             var command = _mapper.Map<UpdateSaleCommand>(request);
             command.Id = id;
+            command.CurrentUserId = GetCurrentUserGuid();
             var result = await _mediator.Send(command, cancellationToken);
 
             return Ok(new ApiResponseWithData<SaleResponse>
@@ -128,6 +134,7 @@ public class SalesController : BaseController
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Roles = "Manager,Admin")]
     [ProducesResponseType(typeof(ApiResponseWithData<SaleResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
@@ -138,7 +145,7 @@ public class SalesController : BaseController
 
         try
         {
-            var result = await _mediator.Send(new CancelSaleCommand { Id = id }, cancellationToken);
+            var result = await _mediator.Send(new CancelSaleCommand { Id = id, CurrentUserId = GetCurrentUserGuid() }, cancellationToken);
             return Ok(new ApiResponseWithData<SaleResponse>
             {
                 Success = true,
@@ -153,6 +160,7 @@ public class SalesController : BaseController
     }
 
     [HttpDelete("{saleId}/items/{itemId}")]
+    [Authorize(Roles = "Manager,Admin")]
     [ProducesResponseType(typeof(ApiResponseWithData<SaleResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
@@ -167,7 +175,12 @@ public class SalesController : BaseController
 
         try
         {
-            var result = await _mediator.Send(new CancelSaleItemCommand { SaleId = saleId, ItemId = itemId }, cancellationToken);
+            var result = await _mediator.Send(new CancelSaleItemCommand
+            {
+                SaleId = saleId,
+                ItemId = itemId,
+                CurrentUserId = GetCurrentUserGuid()
+            }, cancellationToken);
             return Ok(new ApiResponseWithData<SaleResponse>
             {
                 Success = true,

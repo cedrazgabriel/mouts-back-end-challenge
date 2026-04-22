@@ -6,6 +6,7 @@ namespace Ambev.DeveloperEvaluation.Application.Sales.UpdateSale;
 public class UpdateSaleCommand : IRequest<SaleResult>
 {
     public Guid Id { get; set; }
+    public Guid CurrentUserId { get; set; }
     public string SaleNumber { get; set; } = string.Empty;
     public DateTime SaleDate { get; set; }
     public Guid CustomerId { get; set; }

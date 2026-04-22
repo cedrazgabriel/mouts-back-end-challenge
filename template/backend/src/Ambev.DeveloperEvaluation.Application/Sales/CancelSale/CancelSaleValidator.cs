@@ -7,5 +7,6 @@ public class CancelSaleValidator : AbstractValidator<CancelSaleCommand>
     public CancelSaleValidator()
     {
         RuleFor(command => command.Id).NotEmpty();
+        RuleFor(command => command.CurrentUserId).NotEmpty();
     }
 }

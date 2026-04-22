@@ -17,9 +17,7 @@ public class CreateSaleRequestValidator : AbstractValidator<CreateSaleRequest>
         RuleForEach(request => request.Items).ChildRules(item =>
         {
             item.RuleFor(saleItem => saleItem.ProductId).NotEmpty();
-            item.RuleFor(saleItem => saleItem.ProductName).NotEmpty().MaximumLength(100);
             item.RuleFor(saleItem => saleItem.Quantity).InclusiveBetween(1, 20);
-            item.RuleFor(saleItem => saleItem.UnitPrice).GreaterThan(0);
         });
     }
 }

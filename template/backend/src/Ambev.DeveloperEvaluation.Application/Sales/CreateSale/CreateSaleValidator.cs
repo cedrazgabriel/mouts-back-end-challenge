@@ -6,6 +6,7 @@ public class CreateSaleValidator : AbstractValidator<CreateSaleCommand>
 {
     public CreateSaleValidator()
     {
+        RuleFor(command => command.CurrentUserId).NotEmpty();
         RuleFor(command => command.SaleNumber).NotEmpty().MaximumLength(50);
         RuleFor(command => command.SaleDate).NotEmpty();
         RuleFor(command => command.CustomerId).NotEmpty();
@@ -17,9 +18,7 @@ public class CreateSaleValidator : AbstractValidator<CreateSaleCommand>
         RuleForEach(command => command.Items).ChildRules(item =>
         {
             item.RuleFor(saleItem => saleItem.ProductId).NotEmpty();
-            item.RuleFor(saleItem => saleItem.ProductName).NotEmpty().MaximumLength(100);
             item.RuleFor(saleItem => saleItem.Quantity).InclusiveBetween(1, 20);
-            item.RuleFor(saleItem => saleItem.UnitPrice).GreaterThan(0);
         });
     }
 }

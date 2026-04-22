@@ -5,6 +5,7 @@ namespace Ambev.DeveloperEvaluation.Application.Sales.CreateSale;
 
 public class CreateSaleCommand : IRequest<SaleResult>
 {
+    public Guid CurrentUserId { get; set; }
     public string SaleNumber { get; set; } = string.Empty;
     public DateTime SaleDate { get; set; }
     public Guid CustomerId { get; set; }

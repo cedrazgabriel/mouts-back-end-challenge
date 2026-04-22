@@ -1,5 +1,6 @@
 using Ambev.DeveloperEvaluation.Domain.Entities;
 using Ambev.DeveloperEvaluation.Domain.Repositories;
+using Ambev.DeveloperEvaluation.Domain.Services;
 using AutoMapper;
 using FluentValidation;
 using MediatR;
@@ -10,11 +11,19 @@ namespace Ambev.DeveloperEvaluation.Application.Sales.UpdateSale;
 public class UpdateSaleHandler : IRequestHandler<UpdateSaleCommand, SaleResult>
 {
     private readonly ISaleRepository _saleRepository;
+    private readonly IProductRepository _productRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IMapper _mapper;
 
-    public UpdateSaleHandler(ISaleRepository saleRepository, IMapper mapper)
+    public UpdateSaleHandler(
+        ISaleRepository saleRepository,
+        IProductRepository productRepository,
+        IUserRepository userRepository,
+        IMapper mapper)
     {
         _saleRepository = saleRepository;
+        _productRepository = productRepository;
+        _userRepository = userRepository;
         _mapper = mapper;
     }
 
@@ -26,9 +35,26 @@ public class UpdateSaleHandler : IRequestHandler<UpdateSaleCommand, SaleResult>
         if (!validationResult.IsValid)
             throw new ValidationException(validationResult.Errors);
 
+        var currentUser = await _userRepository.GetByIdAsync(command.CurrentUserId, cancellationToken);
+        UserAuthorizationService.EnsureCanManageSales(currentUser);
+
         var sale = await _saleRepository.GetByIdAsync(command.Id, cancellationToken);
         if (sale is null)
             throw new KeyNotFoundException($"Sale with ID {command.Id} not found");
+
+        var items = new List<SaleItem>();
+        foreach (var item in command.Items)
+        {
+            var product = await _productRepository.GetByIdAsync(item.ProductId, cancellationToken);
+            if (product is null)
+                throw new KeyNotFoundException($"Product with ID {item.ProductId} not found");
+
+            items.Add(new SaleItem(
+                product.Id,
+                product.Description,
+                item.Quantity,
+                product.Price));
+        }
 
         sale.Update(
             command.SaleNumber,
@@ -37,11 +63,7 @@ public class UpdateSaleHandler : IRequestHandler<UpdateSaleCommand, SaleResult>
             command.CustomerName,
             command.BranchId,
             command.BranchName,
-            command.Items.Select(item => new SaleItem(
-                item.ProductId,
-                item.ProductName,
-                item.Quantity,
-                item.UnitPrice)));
+            items);
 
         var updatedSale = await _saleRepository.UpdateAsync(sale, cancellationToken);
         Trace.TraceInformation("SaleModified: {0} - {1}", updatedSale.Id, updatedSale.SaleNumber);

@@ -1,6 +1,7 @@
 using Ambev.DeveloperEvaluation.Application.Sales;
 using Ambev.DeveloperEvaluation.Application.Sales.CancelSaleItem;
 using Ambev.DeveloperEvaluation.Domain.Entities;
+using Ambev.DeveloperEvaluation.Domain.Enums;
 using Ambev.DeveloperEvaluation.Domain.Repositories;
 using Ambev.DeveloperEvaluation.Unit.Domain.Entities.TestData;
 using AutoMapper;
@@ -14,14 +15,16 @@ namespace Ambev.DeveloperEvaluation.Unit.Application.Sales;
 public class CancelSaleItemHandlerTests
 {
     private readonly ISaleRepository _saleRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IMapper _mapper;
     private readonly CancelSaleItemHandler _handler;
 
     public CancelSaleItemHandlerTests()
     {
         _saleRepository = Substitute.For<ISaleRepository>();
+        _userRepository = Substitute.For<IUserRepository>();
         _mapper = Substitute.For<IMapper>();
-        _handler = new CancelSaleItemHandler(_saleRepository, _mapper);
+        _handler = new CancelSaleItemHandler(_saleRepository, _userRepository, _mapper);
     }
 
     [Fact(DisplayName = "Given existing sale item When cancelling item Then updates sale")]
@@ -31,8 +34,10 @@ public class CancelSaleItemHandlerTests
         item.Id = Guid.NewGuid();
         var sale = SaleTestData.GenerateValidSale(item);
         sale.Id = Guid.NewGuid();
-        var command = new CancelSaleItemCommand { SaleId = sale.Id, ItemId = item.Id };
+        var command = new CancelSaleItemCommand { SaleId = sale.Id, ItemId = item.Id, CurrentUserId = Guid.NewGuid() };
+        var manager = GenerateUser(command.CurrentUserId, UserRole.Manager, UserStatus.Active);
 
+        _userRepository.GetByIdAsync(command.CurrentUserId, Arg.Any<CancellationToken>()).Returns(manager);
         _saleRepository.GetByIdAsync(sale.Id, Arg.Any<CancellationToken>()).Returns(sale);
         _saleRepository.UpdateAsync(Arg.Any<Sale>(), Arg.Any<CancellationToken>()).Returns(call => call.Arg<Sale>());
         _mapper.Map<SaleResult>(Arg.Any<Sale>()).Returns(call =>
@@ -63,11 +68,27 @@ public class CancelSaleItemHandlerTests
     [Fact(DisplayName = "Given missing sale When cancelling item Then throws key not found")]
     public async Task Handle_MissingSale_ThrowsKeyNotFound()
     {
-        var command = new CancelSaleItemCommand { SaleId = Guid.NewGuid(), ItemId = Guid.NewGuid() };
+        var command = new CancelSaleItemCommand { SaleId = Guid.NewGuid(), ItemId = Guid.NewGuid(), CurrentUserId = Guid.NewGuid() };
+        var manager = GenerateUser(command.CurrentUserId, UserRole.Manager, UserStatus.Active);
+        _userRepository.GetByIdAsync(command.CurrentUserId, Arg.Any<CancellationToken>()).Returns(manager);
         _saleRepository.GetByIdAsync(command.SaleId, Arg.Any<CancellationToken>()).Returns((Sale?)null);
 
         var act = () => _handler.Handle(command, CancellationToken.None);
 
         await act.Should().ThrowAsync<KeyNotFoundException>();
+    }
+
+    private static User GenerateUser(Guid id, UserRole role, UserStatus status)
+    {
+        return new User
+        {
+            Id = id,
+            Username = "Manager Test",
+            Email = "manager@test.com",
+            Phone = "(11) 99999-9999",
+            Password = "Test@123",
+            Role = role,
+            Status = status
+        };
     }
 }

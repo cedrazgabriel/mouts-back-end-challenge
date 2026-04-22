@@ -1,6 +1,7 @@
 using Ambev.DeveloperEvaluation.Application.Sales;
 using Ambev.DeveloperEvaluation.Application.Sales.CreateSale;
 using Ambev.DeveloperEvaluation.Domain.Entities;
+using Ambev.DeveloperEvaluation.Domain.Enums;
 using Ambev.DeveloperEvaluation.Domain.Repositories;
 using AutoMapper;
 using FluentAssertions;
@@ -13,14 +14,18 @@ namespace Ambev.DeveloperEvaluation.Unit.Application.Sales;
 public class CreateSaleHandlerTests
 {
     private readonly ISaleRepository _saleRepository;
+    private readonly IProductRepository _productRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IMapper _mapper;
     private readonly CreateSaleHandler _handler;
 
     public CreateSaleHandlerTests()
     {
         _saleRepository = Substitute.For<ISaleRepository>();
+        _productRepository = Substitute.For<IProductRepository>();
+        _userRepository = Substitute.For<IUserRepository>();
         _mapper = Substitute.For<IMapper>();
-        _handler = new CreateSaleHandler(_saleRepository, _mapper);
+        _handler = new CreateSaleHandler(_saleRepository, _productRepository, _userRepository, _mapper);
     }
 
     [Fact(DisplayName = "Given valid sale data When creating sale Then persists sale with calculated totals")]
@@ -28,7 +33,11 @@ public class CreateSaleHandlerTests
     {
         var command = GenerateValidCommand(quantity: 10, unitPrice: 100);
         var saleId = Guid.NewGuid();
+        var manager = GenerateUser(command.CurrentUserId, UserRole.Manager, UserStatus.Active);
+        var product = new Product("Product Test", 100) { Id = command.Items.Single().ProductId };
 
+        _userRepository.GetByIdAsync(command.CurrentUserId, Arg.Any<CancellationToken>()).Returns(manager);
+        _productRepository.GetByIdAsync(product.Id, Arg.Any<CancellationToken>()).Returns(product);
         _saleRepository.CreateAsync(Arg.Any<Sale>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
@@ -66,6 +75,34 @@ public class CreateSaleHandlerTests
         await act.Should().ThrowAsync<ValidationException>();
     }
 
+    [Fact(DisplayName = "Given inactive user When creating sale Then throws unauthorized access")]
+    public async Task Handle_InactiveUser_ThrowsUnauthorizedAccess()
+    {
+        var command = GenerateValidCommand(quantity: 4, unitPrice: 100);
+        var user = GenerateUser(command.CurrentUserId, UserRole.Manager, UserStatus.Inactive);
+
+        _userRepository.GetByIdAsync(command.CurrentUserId, Arg.Any<CancellationToken>()).Returns(user);
+
+        var act = () => _handler.Handle(command, CancellationToken.None);
+
+        await act.Should().ThrowAsync<UnauthorizedAccessException>()
+            .WithMessage("User is not active");
+    }
+
+    [Fact(DisplayName = "Given customer role When creating sale Then throws unauthorized access")]
+    public async Task Handle_CustomerRole_ThrowsUnauthorizedAccess()
+    {
+        var command = GenerateValidCommand(quantity: 4, unitPrice: 100);
+        var user = GenerateUser(command.CurrentUserId, UserRole.Customer, UserStatus.Active);
+
+        _userRepository.GetByIdAsync(command.CurrentUserId, Arg.Any<CancellationToken>()).Returns(user);
+
+        var act = () => _handler.Handle(command, CancellationToken.None);
+
+        await act.Should().ThrowAsync<UnauthorizedAccessException>()
+            .WithMessage("User role is not allowed for this operation");
+    }
+
     [Fact(DisplayName = "Given item quantity above 20 When creating sale Then throws validation exception")]
     public async Task Handle_QuantityAboveTwenty_ThrowsValidationException()
     {
@@ -82,6 +119,7 @@ public class CreateSaleHandlerTests
         {
             SaleNumber = "SALE-001",
             SaleDate = DateTime.UtcNow,
+            CurrentUserId = Guid.NewGuid(),
             CustomerId = Guid.NewGuid(),
             CustomerName = "Customer Test",
             BranchId = Guid.NewGuid(),
@@ -91,11 +129,23 @@ public class CreateSaleHandlerTests
                 new SaleItemCommand
                 {
                     ProductId = Guid.NewGuid(),
-                    ProductName = "Product Test",
-                    Quantity = quantity,
-                    UnitPrice = unitPrice
+                    Quantity = quantity
                 }
             ]
+        };
+    }
+
+    private static User GenerateUser(Guid id, UserRole role, UserStatus status)
+    {
+        return new User
+        {
+            Id = id,
+            Username = "Manager Test",
+            Email = "manager@test.com",
+            Phone = "(11) 99999-9999",
+            Password = "Test@123",
+            Role = role,
+            Status = status
         };
     }
 }
